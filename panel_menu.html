@@ -6770,7 +6770,19 @@ body:not(.modo-admin) #navNieve,body:not(.modo-admin) #navLuces,body:not(.modo-a
       const m = String(i).padStart(2,'0');
       CATS.forEach(([k]) => { const v = valor(c, base, m, k); if (v) { productos[k] = (productos[k] || 0) + v; meses[m] = (meses[m] || 0) + v; total += v; } });
     }
-    return { nombre:c.nombre, anio:ANIO, total, productos, meses, pago:base.pago, horas:base.horas, entrega:base.entrega, pedidos: Math.max(0, base.pedidos + (edicion(c.k).masPedidos || 0)) };
+    return { nombre:c.nombre, anio:ANIO, total, productos, meses, pago:base.pago, horas:base.horas, entrega:base.entrega, pedidos: Math.max(0, base.pedidos + (edicion(c.k).masPedidos || 0)), ...extras(c) };
+  }
+
+  // Primer pedido, día favorito, packs y tipo de cliente
+  function extras(c) {
+    const fuera = edicion(c.k).fuera || [], dias = {}; let primero = '', packs = 0;
+    c.lista.forEach(p => {
+      if (fuera.indexOf(huella(p)) !== -1) return;
+      const f = String(histFechaPedido(p)), x = f.split('-').map(Number);
+      if (x.length === 3) { const d = new Date(x[0], x[1]-1, x[2]).getDay(); dias[d] = (dias[d] || 0) + 1; if (!primero || f < primero) primero = f; }
+      (vistaDe(p).items || []).forEach(i => { const n = String(i.code || '').match(/^PackPremium(\d+)/); if (n) packs += Number(n[1]) * (Number(i.qty) || 0); });
+    });
+    return { dias, primero, packs, mayor: !!(c.may || c.k.indexOf('m:') === 0) };
   }
 
   const guardar = () => db.collection('mana_datos').doc('panel_resumenes').set(ajustes);
