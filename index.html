@@ -6749,19 +6749,14 @@ body:not(.modo-admin) #navNieve,body:not(.modo-admin) #navLuces,body:not(.modo-a
   }
   // Lo que sale del historial, por mes y producto (sin los pedidos desmarcados)
   function contar(c) {
-    const fuera = edicion(c.k).fuera || [], meses = {}, pago = {}, horas = {}, entrega = {}; let n = 0;
-    const mas = (o,k) => { o[k] = (o[k] || 0) + 1; };
+    const fuera = edicion(c.k).fuera || [], meses = {}; let n = 0;
     c.lista.forEach(p => {
       if (fuera.indexOf(huella(p)) !== -1) return;
       n++;
-      if (p.pago) mas(pago, p.pago === 'QR' ? 'qr' : 'ef');
-      const h = parseInt(p.hora, 10);
-      if (h >= 0) mas(horas, h >= 5 && h < 12 ? 'man' : h >= 12 && h < 14 ? 'med' : h >= 14 && h < 19 ? 'tar' : 'noc');
-      if (p.tipoEntrega) mas(entrega, /delivery/i.test(p.tipoEntrega) ? 'del' : 'rec');
       const m = histFechaPedido(p).slice(5,7), t = meses[m] || (meses[m] = {});
       (vistaDe(p).items || []).forEach(i => { const k = categoria(i); t[k] = (t[k] || 0) + (Number(i.qty) || 0); });
     });
-    return { meses, pedidos:n, pago, horas, entrega };
+    return { meses, pedidos:n };
   }
   function valor(c, base, m, k) { return Math.max(0, ((base.meses[m] || {})[k] || 0) + (((edicion(c.k).aj || {})[m] || {})[k] || 0)); }
   function resumen(c) {
@@ -6770,7 +6765,7 @@ body:not(.modo-admin) #navNieve,body:not(.modo-admin) #navLuces,body:not(.modo-a
       const m = String(i).padStart(2,'0');
       CATS.forEach(([k]) => { const v = valor(c, base, m, k); if (v) { productos[k] = (productos[k] || 0) + v; meses[m] = (meses[m] || 0) + v; total += v; } });
     }
-    return { nombre:c.nombre, anio:ANIO, total, productos, meses, pago:base.pago, horas:base.horas, entrega:base.entrega, pedidos: Math.max(0, base.pedidos + (edicion(c.k).masPedidos || 0)) };
+    return { nombre:c.nombre, anio:ANIO, total, productos, meses, pedidos: Math.max(0, base.pedidos + (edicion(c.k).masPedidos || 0)) };
   }
 
   const guardar = () => db.collection('mana_datos').doc('panel_resumenes').set(ajustes);
@@ -6821,7 +6816,7 @@ body:not(.modo-admin) #navNieve,body:not(.modo-admin) #navLuces,body:not(.modo-a
     } catch (x) { if (actual === c.k && $('rsEnvio')) $('rsEnvio').innerHTML = '<p>⚠️ No se pudo preparar el enlace. Revisa tu internet o las reglas de Firebase.</p>'; return; }
     if (actual !== c.k || !$('rsEnvio')) return;
     const url = BASE + '?c=' + cod;
-    const texto = '¡Hola ' + r.nombre + '! 🥟💛\nSe termina el año y queremos agradecerte por ser parte de Empanadas el Maná.\n\nPreparamos tu resumen ' + ANIO + ': cuál fue tu sabor favorito, en qué mes pediste más y otras sorpresas 🎉\n\nÁbrelo aquí (con volumen 🔊):\n' + url + '\n\n¡Feliz ' + (ANIO + 1) + '! 🎆';
+    const texto = '¡Hola ' + r.nombre + '! 🥟💛\nTu ' + ANIO + ' con Empanadas el Maná está listo. Míralo aquí:\n' + url;
     const tel = c.cel ? (c.cel.length === 8 ? '591' : '') + c.cel : '';
     $('rsEnvio').innerHTML = '<a class="rs-b v" data-a="enviar" target="_blank" rel="noopener" href="https://wa.me/' + tel + '?text=' + encodeURIComponent(texto) + '">📲 Enviar por WhatsApp</a><a class="rs-b" target="_blank" rel="noopener" href="' + url + '">👁️ Ver cómo lo verá</a>';
   }
