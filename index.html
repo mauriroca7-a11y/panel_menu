@@ -6499,6 +6499,8 @@ body.tema-enero .gracias-texto2::before{content:"🎆🥂🎆";display:block}
     ['packsOverlay', () => tocar('packsCerrarBtn')],
     ['codigosOverlay', () => tocar('codigosCerrarBtn')],
     ['admOverlay', () => tocar('admCerrarBtn')],
+    ['pnlResumenUno', () => ocultar('pnlResumenUno')],
+    ['pnlResumen', () => ocultar('pnlResumen')],
     ['pnlContactos', () => ocultar('pnlContactos')],
     ['admBar', () => tocar('admVolverBtn')]
   ];
@@ -6571,6 +6573,7 @@ body:not(.modo-admin) #navNieve,body:not(.modo-admin) #navLuces,body:not(.modo-a
     <button type="button" class="pnl-b" data-ir="abrirHistorialBtn">📋 Historial de pedidos</button>
     <button type="button" class="pnl-b" data-ir="abrirPacksBtn">📦 Historial de packs</button>
     <button type="button" class="pnl-b" id="pnlVerContactos">👥 Contactos de clientes</button>
+    <button type="button" class="pnl-b" id="pnlVerResumen">🎉 Resúmenes 2026</button>
     <button type="button" class="pnl-b" data-ir="abrirCodigosBtn">🔑 Códigos de clientes</button>
     <button type="button" class="pnl-b" data-ir="abrirAdminBtn">🔧 Administrar el menú</button>
     <button type="button" id="pnlSalir" style="margin-top:24px;background:none;border:0;color:#fff;text-decoration:underline">Cerrar sesión</button>
@@ -6591,7 +6594,7 @@ body:not(.modo-admin) #navNieve,body:not(.modo-admin) #navLuces,body:not(.modo-a
   const auth = (window.firebase && firebase.auth) ? firebase.auth() : null;
   function error(t){ $('pnlError').textContent = t; $('pnlError').hidden = !t; }
   function abrir(){ error(''); $('pnlEntrada').hidden = true; $('pnlInicio').hidden = false; escuchar(); }
-  if (auth) auth.onAuthStateChanged(u => { if (u) abrir(); else { $('pnlInicio').hidden = true; $('pnlContactos').hidden = true; $('pnlEntrada').hidden = false; } });
+  if (auth) auth.onAuthStateChanged(u => { if (u) abrir(); else { $('pnlInicio').hidden = true; $('pnlContactos').hidden = true; $('pnlResumen').hidden = true; $('pnlResumenUno').hidden = true; $('pnlEntrada').hidden = false; } });
   function entrar(){
     if (!auth) return error('Sin conexión. Revisa tu internet y vuelve a abrir el panel.');
     error('');
@@ -6671,6 +6674,202 @@ body:not(.modo-admin) #navNieve,body:not(.modo-admin) #navLuces,body:not(.modo-a
   document.querySelector('.pc-tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; tipo = b.dataset.t; document.querySelectorAll('.pc-tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); pintar(armar().todos); };
   $('pcBuscar').oninput = () => pintar(armar().todos);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+<style>
+#pnlResumen,#pnlResumenUno{position:fixed;inset:0;z-index:1410;background:#0E2A5C;overflow:auto;padding:16px 14px 70px;color:#fff}
+#pnlResumenUno{z-index:1420}
+#pnlResumen h2,#pnlResumenUno h2{color:#FFE08A;margin:6px 0 14px;text-align:center}
+.rs-volver{background:none;border:0;color:#fff;font-weight:800;text-decoration:underline;padding:8px 0;font-size:1rem}
+.rs-in{width:100%;box-sizing:border-box;padding:12px;margin:8px 0;border-radius:12px;border:0;font-size:1rem}
+.rs-item{display:block;width:100%;text-align:left;background:#fff;color:#222;border:0;border-radius:14px;padding:12px;margin:8px 0;font-size:1rem}
+.rs-item small{display:block;color:#555;margin-top:4px}
+.rs-b{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;padding:15px;margin:8px 0;border-radius:14px;border:2px solid #E8B93C;background:#fff;color:#0E2A5C;font-weight:800;font-size:1.05rem}
+.rs-b.v{background:#1F8F3A;border-color:#1F8F3A;color:#fff}
+.rs-fila{display:flex;justify-content:space-between;align-items:center;background:#ffffff18;border-radius:12px;padding:8px 12px;margin:6px 0}
+.rs-fila input[type=number]{width:90px;padding:9px;font-size:1.1rem;text-align:center;border:0;border-radius:8px}
+.rs-ped{display:flex;gap:10px;background:#fff;color:#222;border-radius:12px;padding:10px;margin:6px 0;font-size:.95rem}
+.rs-ped input{width:24px;height:24px;flex:none}
+</style>
+<div id="pnlResumen" hidden>
+  <button type="button" class="rs-volver" id="rsCerrar">← Volver al Panel</button>
+  <h2>🎉 Resúmenes 2026</h2>
+  <input class="rs-in" id="rsBuscar" placeholder="Buscar por nombre o número">
+  <p id="rsEstado"></p>
+  <div id="rsLista"></div>
+</div>
+<div id="pnlResumenUno" hidden></div>
+<script>
+(function resumenes(){
+  const ANIO = 2026;
+  const BASE = 'https://mauriroca7-a11y.github.io/resumen_mana/';
+  const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const CATS = [['q','Queso'],['po','Pollo'],['ch','Charque'],['pi','Pizza'],['in','Integrales'],['sa','Sándwiches'],['re','Refrescos'],['pk','Packs'],['ot','Otros']];
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let pedidos = null, ajustes = null, escuchando = false, actual = '', mes = '';
+
+  function categoria(i) {
+    const c = String(i.code || '').replace('-cruda',''), n = String(i.name || '').toLowerCase();
+    if (/^pack/i.test(c) || n.startsWith('pack')) return 'pk';
+    if (c === 'IQ' || c === 'IE' || n.includes('integral')) return 'in';
+    const fijo = { Q:'q', MQ:'q', Po:'po', MP:'po', Ch:'ch', MC:'ch', Pi:'pi', MPi:'pi', SP:'sa', SE:'sa', Moco:'re', MocoBot:'re', ChichaBot:'re', Lima:'re' };
+    if (fijo[c]) return fijo[c];
+    if (/s[aá]ndwich|s[aá]nguche/.test(n)) return 'sa';
+    if (/mocochinchi|chicha|lima|refresco|jugo|gaseosa|agua|soda/.test(n)) return 're';
+    return n.includes('queso') ? 'q' : n.includes('pollo') ? 'po' : n.includes('charque') ? 'ch' : n.includes('pizza') ? 'pi' : 'ot';
+  }
+  const numero = v => { let d = String(v || '').replace(/\D/g,''); if (d.length > 8 && d.startsWith('591')) d = d.slice(3); return d; };
+  function claveCliente(p) {
+    const may = String(p.clienteMayorista || '').trim();
+    if (may) return 'm:' + may.toLowerCase();
+    const cel = numero(p.celular); if (cel) return 'c:' + cel;
+    const n = String(p.nombre || '').trim().toLowerCase(); return n ? 'n:' + n : '';
+  }
+  function huella(p) { const s = histClave(p); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return 'h' + h.toString(36); }
+  const raiz = k => { let n = 0; while (ajustes.uniones[k] && n++ < 20) k = ajustes.uniones[k]; return k; };
+  const edicion = k => ajustes.edits[k] || {};
+
+  function clientes() {
+    const m = {};
+    pedidos.forEach(p => {
+      if (p.cancelado || String(histFechaPedido(p)).slice(0,4) !== String(ANIO)) return;
+      const propia = claveCliente(p); if (!propia) return;
+      const k = raiz(propia);
+      const c = m[k] || (m[k] = { k:k, nombre:'', cel:'', may:false, lista:[], ultimo:'', unidos:new Set() });
+      c.lista.push(p);
+      if (propia !== k) c.unidos.add(propia);
+      if (histEsMayor(p)) c.may = true;
+      const f = histFechaPedido(p) + ' ' + (p.hora || '');
+      if (f >= c.ultimo) { c.ultimo = f; c.nombre = String(p.clienteMayorista || p.nombre || '').trim() || c.nombre; c.cel = numero(p.celular) || c.cel; }
+      else c.cel = c.cel || numero(p.celular);
+    });
+    Object.values(m).forEach(c => { c.nombre = edicion(c.k).nombre || c.nombre || 'Sin nombre'; });
+    return m;
+  }
+  // Lo que sale del historial, por mes y producto (sin los pedidos desmarcados)
+  function contar(c) {
+    const fuera = edicion(c.k).fuera || [], meses = {}; let n = 0;
+    c.lista.forEach(p => {
+      if (fuera.indexOf(huella(p)) !== -1) return;
+      n++;
+      const m = histFechaPedido(p).slice(5,7), t = meses[m] || (meses[m] = {});
+      (vistaDe(p).items || []).forEach(i => { const k = categoria(i); t[k] = (t[k] || 0) + (Number(i.qty) || 0); });
+    });
+    return { meses, pedidos:n };
+  }
+  function valor(c, base, m, k) { return Math.max(0, ((base.meses[m] || {})[k] || 0) + (((edicion(c.k).aj || {})[m] || {})[k] || 0)); }
+  function resumen(c) {
+    const base = contar(c), productos = {}, meses = {}; let total = 0;
+    for (let i = 1; i <= 12; i++) {
+      const m = String(i).padStart(2,'0');
+      CATS.forEach(([k]) => { const v = valor(c, base, m, k); if (v) { productos[k] = (productos[k] || 0) + v; meses[m] = (meses[m] || 0) + v; total += v; } });
+    }
+    return { nombre:c.nombre, anio:ANIO, total, productos, meses, pedidos: Math.max(0, base.pedidos + (edicion(c.k).masPedidos || 0)) };
+  }
+
+  const guardar = () => db.collection('mana_datos').doc('panel_resumenes').set(ajustes);
+  function codigoDe(k) {
+    if (!ajustes.codigos[k]) {
+      const a = 'abcdefghijkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(14));
+      ajustes.codigos[k] = Array.from(r, x => a[x % a.length]).join('');
+    }
+    return ajustes.codigos[k];
+  }
+
+  function lista() {
+    if (!pedidos || !ajustes) return;
+    const q = $('rsBuscar').value.trim().toLowerCase();
+    const todos = Object.values(clientes()).filter(c => (c.nombre + ' ' + c.cel).toLowerCase().includes(q))
+      .sort((a,b) => (b.may - a.may) || a.nombre.localeCompare(b.nombre));
+    $('rsEstado').textContent = todos.length ? todos.length + ' clientes' : 'No hay pedidos de ' + ANIO + '.';
+    $('rsLista').innerHTML = todos.map(c => { const r = resumen(c); return '<button type="button" class="rs-item" data-k="' + esc(c.k) + '"><b>' + (c.may ? '🏪 ' : '👤 ') + esc(c.nombre) + (ajustes.enviados[c.k] ? ' ✅' : '') + '</b><small>' + esc(c.cel || 'Sin número') + ' · ' + r.pedidos + ' pedido(s) · ' + r.total + ' productos</small></button>'; }).join('');
+  }
+
+  function detalle() {
+    const todos = clientes(), c = todos[actual], caja = $('pnlResumenUno');
+    if (!c) { caja.hidden = true; return lista(); }
+    const base = contar(c), r = resumen(c), e = edicion(c.k), fuera = e.fuera || [];
+    if (!mes) mes = Object.keys(r.meses).sort().pop() || '12';
+    const veces = {}; c.lista.forEach(p => { const f = histFechaPedido(p) + JSON.stringify((vistaDe(p).items || []).map(i => [i.code, i.qty])); veces[f] = (veces[f] || 0) + 1; p._f = f; });
+    const rep = Object.values(veces).some(v => v > 1);
+    const otros = Object.values(todos).filter(o => o.k !== c.k).sort((a,b) => a.nombre.localeCompare(b.nombre));
+    caja.innerHTML = '<button type="button" class="rs-volver" data-a="volver">← Volver a la lista</button><h2>' + esc(c.nombre) + '</h2>' +
+      '<p style="text-align:center">' + r.total + ' productos · ' + r.pedidos + ' pedidos</p><div id="rsEnvio"><p>Preparando el enlace…</p></div>' +
+      '<h2>✏️ Editar</h2><label>Nombre que verá<input class="rs-in" id="rsNombre" value="' + esc(c.nombre) + '"></label>' +
+      '<label>Mes<select class="rs-in" id="rsMes">' + MESES.map((n,i) => { const m = String(i+1).padStart(2,'0'); return '<option value="' + m + '"' + (m === mes ? ' selected' : '') + '>' + n + ' (' + (r.meses[m] || 0) + ')</option>'; }).join('') + '</select></label>' +
+      CATS.map(([k,n]) => '<div class="rs-fila"><span>' + n + '</span><input type="number" inputmode="numeric" min="0" data-cat="' + k + '" value="' + valor(c, base, mes, k) + '"></div>').join('') +
+      '<div class="rs-fila"><span>Pedidos del año</span><input type="number" inputmode="numeric" min="0" id="rsPedidos" value="' + r.pedidos + '"></div>' +
+      '<button type="button" class="rs-b v" data-a="guardar">💾 Guardar cambios</button>' +
+      '<h2>🧾 Pedidos contados</h2><p>Desmarca los repetidos.' + (rep ? ' <b>⚠️ Hay pedidos iguales el mismo día.</b>' : '') + '</p>' +
+      c.lista.slice().sort((a,b) => (histFechaPedido(b) + b.hora).localeCompare(histFechaPedido(a) + a.hora)).map(p => '<label class="rs-ped"><input type="checkbox" data-h="' + huella(p) + '"' + (fuera.indexOf(huella(p)) === -1 ? ' checked' : '') + '><span><b>' + esc(histFechaBonita(histFechaPedido(p))) + ' ' + esc(p.hora || '') + (veces[p._f] > 1 ? ' ⚠️' : '') + '</b><br>' + esc((vistaDe(p).items || []).map(i => i.qty + ' ' + i.name).join(', ')) + '</span></label>').join('') +
+      '<h2>🔗 Unir</h2><p>Si es la misma persona con otro número o nombre:</p><select class="rs-in" id="rsUnir"><option value="">Elegir el otro cliente…</option>' + otros.map(o => '<option value="' + esc(o.k) + '">' + esc(o.nombre + ' · ' + (o.cel || 'sin número')) + '</option>').join('') + '</select>' +
+      (c.unidos.size ? '<button type="button" class="rs-b" data-a="separar">Separar los unidos</button>' : '');
+    publicar(c, r);
+  }
+
+  async function publicar(c, r) {
+    const nuevo = !ajustes.codigos[c.k], cod = codigoDe(c.k);
+    try {
+      if (nuevo) await guardar();
+      await db.collection('mana_datos').doc('resumen_' + cod).set(Object.assign({ actualizado: Date.now() }, r));
+    } catch (x) { if (actual === c.k && $('rsEnvio')) $('rsEnvio').innerHTML = '<p>⚠️ No se pudo preparar el enlace. Revisa tu internet o las reglas de Firebase.</p>'; return; }
+    if (actual !== c.k || !$('rsEnvio')) return;
+    const url = BASE + '?c=' + cod;
+    const texto = '¡Hola ' + r.nombre + '! 🥟💛\nTu ' + ANIO + ' con Empanadas el Maná está listo. Míralo aquí:\n' + url;
+    const tel = c.cel ? (c.cel.length === 8 ? '591' : '') + c.cel : '';
+    $('rsEnvio').innerHTML = '<a class="rs-b v" data-a="enviar" target="_blank" rel="noopener" href="https://wa.me/' + tel + '?text=' + encodeURIComponent(texto) + '">📲 Enviar por WhatsApp</a><a class="rs-b" target="_blank" rel="noopener" href="' + url + '">👁️ Ver cómo lo verá</a>';
+  }
+
+  async function intentar(fn) {
+    try { await fn(); } catch (e) { alert('No se pudo guardar. Revisa tu internet e intenta de nuevo.'); }
+  }
+  $('pnlResumenUno').addEventListener('click', e => {
+    const a = e.target.closest('[data-a]'); if (!a) return;
+    const c = clientes()[actual];
+    if (a.dataset.a === 'volver') { $('pnlResumenUno').hidden = true; lista(); }
+    else if (a.dataset.a === 'enviar') { ajustes.enviados[actual] = Date.now(); guardar().catch(() => {}); }
+    else if (a.dataset.a === 'separar') intentar(async () => { c.unidos.forEach(k => delete ajustes.uniones[k]); Object.keys(ajustes.uniones).forEach(k => { if (ajustes.uniones[k] === actual) delete ajustes.uniones[k]; }); await guardar(); detalle(); });
+    else if (a.dataset.a === 'guardar') intentar(async () => {
+      const base = contar(c), ed = ajustes.edits[c.k] || (ajustes.edits[c.k] = {});
+      const nom = $('rsNombre').value.trim(); if (nom) ed.nombre = nom;
+      ed.aj = ed.aj || {}; const t = ed.aj[mes] = {};
+      $('pnlResumenUno').querySelectorAll('[data-cat]').forEach(i => { const dif = Math.max(0, parseInt(i.value,10) || 0) - ((base.meses[mes] || {})[i.dataset.cat] || 0); if (dif) t[i.dataset.cat] = dif; });
+      ed.masPedidos = Math.max(0, parseInt($('rsPedidos').value,10) || 0) - base.pedidos;
+      await guardar(); detalle(); alert('Cambios guardados ✅');
+    });
+  });
+  $('pnlResumenUno').addEventListener('change', e => {
+    const t = e.target;
+    if (t.id === 'rsMes') { mes = t.value; detalle(); }
+    else if (t.dataset.h) intentar(async () => {
+      const ed = ajustes.edits[actual] || (ajustes.edits[actual] = {}), s = new Set(ed.fuera || []);
+      if (t.checked) s.delete(t.dataset.h); else s.add(t.dataset.h);
+      ed.fuera = [...s]; await guardar(); detalle();
+    });
+    else if (t.id === 'rsUnir' && t.value) {
+      const o = clientes()[t.value];
+      if (o && confirm('¿Unir "' + o.nombre + '" dentro de "' + clientes()[actual].nombre + '"?')) intentar(async () => { ajustes.uniones[o.k] = actual; await guardar(); detalle(); });
+      else t.value = '';
+    }
+  });
+  $('rsLista').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; actual = b.dataset.k; mes = ''; $('pnlResumenUno').hidden = false; $('pnlResumenUno').scrollTop = 0; detalle(); });
+  $('rsBuscar').oninput = lista;
+  $('rsCerrar').onclick = () => { $('pnlResumen').hidden = true; };
+
+  function escuchar() {
+    if (escuchando) return lista();
+    if (!db) { $('rsEstado').textContent = '⚠️ Sin conexión con la nube.'; return; }
+    escuchando = true; $('rsEstado').textContent = 'Cargando…';
+    const fallo = () => { escuchando = false; $('rsEstado').textContent = '⚠️ No se pudo leer la nube. Vuelve a intentar.'; };
+    db.collection('mana_datos').doc('panel_resumenes').onSnapshot(d => {
+      const x = (d.exists && d.data()) || {};
+      ajustes = { edits:x.edits || {}, uniones:x.uniones || {}, codigos:x.codigos || {}, enviados:x.enviados || {} };
+      lista();
+    }, fallo);
+    db.collection('mana_datos').doc('historial_pedidos').onSnapshot(h => { pedidos = (h.exists && h.data().datos) || []; lista(); }, fallo);
+  }
+  $('pnlVerResumen').onclick = () => { $('pnlResumen').hidden = false; escuchar(); };
 })();
 </script>
 </body>
